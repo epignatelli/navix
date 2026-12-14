@@ -79,6 +79,16 @@ jobs:
         with:
           claude_code_oauth_token: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
 
+          # The action skips PRs from forks by default, and the run still shows
+          # as green. Outside contributions come from forks, so opt in. Only
+          # users with write access can trigger this, but on a fork PR the job
+          # checks out the contributor's code next to our tokens: read the diff
+          # before commenting @claude. For authors without write access the
+          # action denies common commands that run code (python, pytest, ...)
+          # even though Bash is allowed below, so rely on CI for test results.
+          # See https://github.com/anthropics/claude-code-action/blob/main/docs/security.md#pull-requests-from-forks
+          allow_fork_prs: "true"
+
           # Skips the action's own (uncached, re-downloaded every run)
           # install of this same version - see the caching step above.
           path_to_claude_code_executable: /home/runner/.local/bin/claude
