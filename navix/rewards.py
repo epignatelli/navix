@@ -166,16 +166,7 @@ def wall_hit_cost(
 
 
 def on_door_done(prev_state: State, action: Array, state: State) -> Array:
-    """A reward function that returns a positive value when the agent uses the action \
-    `done` in front of a door.
-    
-    Args:
-        state (State): The current state of the game.
-        
-    Returns:
-        Array: A scalar array `f32[]` with value 1 if the agent uses the action `done` in \
-        front of a door, and 0 otherwise."""
-
+    """Reward `done` next to the mission door with 1, and every other step with 0."""
     return jnp.asarray(events.on_door_done(prev_state, action, state), dtype=jnp.float32)
 
 

@@ -143,19 +143,8 @@ def on_ball_pickup(prev_state: State, action: Array, state: State) -> Array:
 
 
 def on_door_done(prev_state: State, action: Array, state: State) -> Array:
-    """Check if the action `done` has been called in front of a `Door` object with the \
-        correct colour.
-
-    Args:
-        prev_state (State): The previous state of the game.
-        action (Array): The action taken by the player.
-        state (State): The current state of the game.
-
-    Returns:
-        Array: A boolean array indicating whether the action `done` has been called in \
-        front of a `Door` object with the correct colour.
-    """
-    return jnp.asarray(events.on_door_done(prev_state, action, state), dtype=jnp.bool_)
+    """GoToDoor ends on any `done` or `toggle`, including unsuccessful attempts."""
+    return jnp.logical_or(action == events.DONE_ACTION, action == events.TOGGLE_ACTION)
 
 
 def on_door_open(prev_state: State, action: Array, state: State) -> Array:

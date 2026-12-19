@@ -20,11 +20,8 @@
 """`GoToObject` (issue #173): a single room scattered with `n_objects`
 `Key`/`Ball`/`Box` instances of distinct colours; one is chosen as the
 per-episode target via `State.mission` (same pattern `GoToDoor` already
-uses). Success requires calling `done` while facing the target (verified
-against MiniGrid's actual `GoToObjectEnv.step` - not just proximity, and
-calling `toggle` at all immediately fails), unlike the already-shipped
-`GoToDoor`/`events.on_door_done`, which doesn't check the action at all
-(a pre-existing gap, left as-is here - see PR description).
+uses). Success requires calling `done` next to the target, in any
+direction. Calling `toggle` at all immediately fails.
 
 Each object's type is drawn independently (matching MiniGrid's own
 `types = ["key", "ball", "box"]` sampled per object, checked directly
