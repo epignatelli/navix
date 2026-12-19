@@ -25,6 +25,7 @@ reward/termination details.
 
 
 from __future__ import annotations
+from functools import partial
 from typing import Union
 
 import jax
@@ -33,7 +34,7 @@ from jax import Array
 
 from navix import observations
 
-from .. import rewards, terminations
+from .. import actions, events, rewards, terminations
 from ..components import EMPTY_POCKET_ID
 from ..entities import Entities, Door, Player
 from ..states import State, Event
@@ -46,7 +47,8 @@ from .registry import register_env
 class GoToDoor(Environment):
     """`Navix-GoToDoor-*`. A room with a coloured `Door` on each of the
     four walls; one is named in `State.mission`. The agent succeeds by
-    signalling `done` next to the target door. Door positions and colours
+    signalling `done` next to the target door, regardless of facing. Any
+    `done` or `toggle` ends the episode. Door positions and colours
     and the room size are randomised each reset."""
 
     def _reset(self, key: Array, cache: Union[RenderingCache, None] = None) -> Timestep:
@@ -123,39 +125,37 @@ class GoToDoor(Environment):
         )
 
 
-register_env(
-    "Navix-GoToDoor-5x5-v0",
-    lambda *args, **kwargs: GoToDoor.create(
-        height=5,
-        width=5,
+def _make(size, action_set=actions.DEFAULT_ACTION_SET, **kwargs):
+    # The built-in detectors use MiniGrid action IDs. In COMPLETE_ACTION_SET,
+    # for example, 5 and 6 are movement, while open and done are 8 and 9.
+    if action_set is not actions.DEFAULT_ACTION_SET:
+        def code(act):
+            if act is actions.done:
+                return events.DONE_ACTION
+            if act is actions.toggle or act is actions.open:
+                return events.TOGGLE_ACTION
+            return -1
+
+        ids = jnp.asarray([code(act) for act in action_set])
+        kwargs.setdefault(
+            "reward_fn",
+            lambda prev, action, state: rewards.on_door_done(prev, ids[action], state),
+        )
+        kwargs.setdefault(
+            "termination_fn",
+            lambda prev, action, state: terminations.on_door_done(prev, ids[action], state),
+        )
+
+    return GoToDoor.create(
+        height=size,
+        width=size,
+        action_set=action_set,
         observation_fn=kwargs.pop("observation_fn", observations.symbolic),
         reward_fn=kwargs.pop("reward_fn", rewards.on_door_done),
         termination_fn=kwargs.pop("termination_fn", terminations.on_door_done),
-        *args,
         **kwargs,
-    ),
-)
-register_env(
-    "Navix-GoToDoor-6x6-v0",
-    lambda *args, **kwargs: GoToDoor.create(
-        height=6,
-        width=6,
-        observation_fn=kwargs.pop("observation_fn", observations.symbolic),
-        reward_fn=kwargs.pop("reward_fn", rewards.on_door_done),
-        termination_fn=kwargs.pop("termination_fn", terminations.on_door_done),
-        *args,
-        **kwargs,
-    ),
-)
-register_env(
-    "Navix-GoToDoor-8x8-v0",
-    lambda *args, **kwargs: GoToDoor.create(
-        height=8,
-        width=8,
-        observation_fn=kwargs.pop("observation_fn", observations.symbolic),
-        reward_fn=kwargs.pop("reward_fn", rewards.on_door_done),
-        termination_fn=kwargs.pop("termination_fn", terminations.on_door_done),
-        *args,
-        **kwargs,
-    ),
-)
+    )
+
+
+for _size in (5, 6, 8):
+    register_env(f"Navix-GoToDoor-{_size}x{_size}-v0", partial(_make, _size))

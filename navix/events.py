@@ -46,7 +46,7 @@ import jax.numpy as jnp
 
 from . import actions
 from .states import State, EventType, GRID
-from .grid import positions_equal, translate
+from .grid import translate
 from .entities import Entities, Player
 
 
@@ -111,31 +111,16 @@ def on_ball_hit(prev_state: State, action: Array, state: State) -> Array:
 
 
 def on_door_done(prev_state: State, action: Array, state: State) -> Array:
-    """Checks whether the action `done` has been called in front of a `Door` object with the correct colour.
-
-    Args:
-        prev_state (State): The state before this step's action (unused).
-        action (Array): The action taken by the player (unused).
-        state (State): The current state of the game.
-
-    Returns:
-        Array: A boolean array indicating whether the action `done` has been called in front of a `Door` object with the correct colour.
-    """
-    assert (
-        len(state.mission) > 0
-    ), "Termination on door done requires the state to specify a mission."
-    player = state.entities[Entities.PLAYER][0]
-    assert isinstance(player, Player)
-
-    fwd_pos = translate(player.position, player.direction)
+    """GoToDoor succeeds on `done` next to the mission door, in any direction."""
+    success = on_target_done(prev_state, action, state)
     if Entities.DOOR not in state.entities:
         return jnp.asarray(False)
     doors = state.get_doors()
-    idx = jnp.where(positions_equal(doors.position, fwd_pos), size=1)[0][0]
-    doors = doors[idx]
-    pos_match = jnp.array_equal(fwd_pos, state.mission[0].position)
-    colour_match = jnp.array_equal(doors.colour, state.mission[0].colour)
-    return jnp.logical_and(pos_match, colour_match)
+    target = state.mission[0]
+    matches = jnp.all(doors.position == target.position, axis=-1)
+    return jnp.logical_and(
+        success, jnp.any(matches & (doors.colour == target.colour)),
+    )
 
 
 def on_door_open(prev_state: State, action: Array, state: State) -> Array:
@@ -262,7 +247,7 @@ def on_ordered_doors_failure(prev_state: State, action: Array, state: State) -> 
 
 
 def on_target_done(prev_state: State, action: Array, state: State) -> Array:
-    """`GoToObject`'s win condition: the `done` action was taken while
+    """The win condition for `GoToObject` and `GoToDoor`: the `done` action was taken while
     the player is **orthogonally adjacent** to the target named by
     `state.mission` - direction/facing is not checked. This is a pure
     position test, `(row == target_row and |col - target_col| == 1) or
