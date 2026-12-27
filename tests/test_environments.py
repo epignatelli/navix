@@ -306,6 +306,34 @@ def test_lava_crossing_structure_and_solvability():
         assert Entities.LAVA in last_state.entities
 
 
+@pytest.mark.parametrize("env_id", ["Navix-DistShift1-v0", "Navix-DistShift2-v0"])
+def test_dist_shift_lava_and_goal(env_id):
+    """Both layouts end on lava and reward a safe route to the goal."""
+    env = nx.make(env_id)
+    step = jax.jit(env.step)
+    start = env.reset(jax.random.PRNGKey(0))
+    left, right, forward, drop = 0, 1, 2, 4
+
+    # The second forward step from the start lands on lava in both layouts.
+    floor = step(start, forward)
+    assert floor.is_transition()
+    # An empty-handed drop facing the lava leaves the player on safe ground.
+    assert step(floor, drop).is_transition()
+    lava = step(floor, forward)
+    assert lava.is_termination()
+    assert lava.reward == 0
+    assert step(lava, forward).is_start()
+
+    # Row 3 is a safe way around both lava strips.
+    route = [right, forward, forward, left] + [forward] * 6 + [left, forward, forward]
+    timestep = start
+    for action in route:
+        assert timestep.is_transition()
+        timestep = step(timestep, action)
+    assert timestep.is_termination()
+    assert timestep.reward == 1
+
+
 def test_penalty_coeff_rename_keeps_penality_coeff_as_a_deprecated_alias():
     # https://github.com/epignatelli/navix/issues/213 - the misspelled
     # `penality_coeff` field is renamed `penalty_coeff`, with the old
