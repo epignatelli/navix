@@ -42,13 +42,24 @@ from .environment import Environment, Timestep
 from .registry import register_env
 
 
+def _dist_shift_termination(prev_state: State, action: Array, state: State) -> Array:
+    """End the episode on reaching the goal or stepping into lava."""
+    # An empty-handed drop also records a walk-into event for the cell in
+    # front of the player, even though the player stays on safe ground.
+    moved = jnp.any(state.get_player().position != prev_state.get_player().position)
+    goal = terminations.on_goal_reached(prev_state, action, state)
+    lava = terminations.on_lava_fall(prev_state, action, state)
+    return jnp.asarray(goal | (moved & lava), dtype=jnp.bool_)
+
+
 class DistShift(Environment):
     """`Navix-DistShift1-v0` / `Navix-DistShift2-v0`. A small room with a
     fixed strip of `Lava` between the player (top-left) and the goal
     (top-right). The two ids differ only in where the lava's far edge
     sits (`split_lava`), so a policy that overfits the first layout fails
     on the second - the environment exists to test distribution shift.
-    Nothing is randomised.
+    Nothing is randomised. By default, reaching the goal ends the episode
+    with reward 1 and stepping into lava ends it with reward 0.
 
     Attributes:
         split_lava: `False` -> the compact `DistShift1` layout; `True` ->
@@ -113,7 +124,7 @@ register_env(
         split_lava=False,
         observation_fn=kwargs.pop("observation_fn", observations.symbolic),
         reward_fn=kwargs.pop("reward_fn", rewards.on_goal_reached),
-        termination_fn=kwargs.pop("termination_fn", terminations.on_goal_reached),
+        termination_fn=kwargs.pop("termination_fn", _dist_shift_termination),
         *args,
         **kwargs,
     ),
@@ -126,7 +137,7 @@ register_env(
         split_lava=True,
         observation_fn=kwargs.pop("observation_fn", observations.symbolic),
         reward_fn=kwargs.pop("reward_fn", rewards.on_goal_reached),
-        termination_fn=kwargs.pop("termination_fn", terminations.on_goal_reached),        
+        termination_fn=kwargs.pop("termination_fn", _dist_shift_termination),
         *args,
         **kwargs,
     ),
